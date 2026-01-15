@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mis Finanzas CR - Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        :root {
+            --primary: #4f46e5;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            body {
+                background-color: #0f172a;
+                color: #f1f5f9;
+            }
+            .bg-white {
+                background-color: #1e293b !important;
+                color: #f1f5f9 !important;
+            }
+            .text-slate-900 { color: #f1f5f9 !important; }
+            .text-slate-800 { color: #f8fafc !important; }
+            .bg-slate-50 { background-color: #0f172a !important; }
+            .bg-slate-100 { background-color: #334155 !important; }
+            .border-slate-100 { border-color: #334155 !important; }
+        }
+
+        .animate-slide-up {
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen pb-24">
+
+    <!-- Header -->
+    <header class="bg-indigo-600 text-white p-6 rounded-b-[2.5rem] shadow-xl sticky top-0 z-10">
+        <div class="max-w-md mx-auto">
+            <div class="flex justify-between items-start mb-2">
+                <div>
+                    <h1 class="text-sm font-bold opacity-80 uppercase tracking-wider">Balance Total</h1>
+                    <div id="totalBalance" class="text-3xl font-bold tracking-tight">¢ 0.00</div>
+                </div>
+                <button onclick="exportToCSV()" class="p-2 bg-white/10 rounded-full hover:bg-white/20 transition-colors" title="Exportar CSV">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                </button>
+            </div>
+            <div class="flex justify-between mt-6 gap-3">
+                <div class="bg-white/10 backdrop-blur-md p-3 rounded-2xl flex-1 border border-white/10">
+                    <p class="text-[10px] uppercase font-bold opacity-70">Ingresos</p>
+                    <p id="totalIncome" class="text-sm font-bold">¢ 0.00</p>
+                </div>
+                <div class="bg-white/10 backdrop-blur-md p-3 rounded-2xl flex-1 border border-white/10">
+                    <p class="text-[10px] uppercase font-bold opacity-70">Gastos</p>
+                    <p id="totalExpenses" class="text-sm font-bold">¢ 0.00</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-md mx-auto p-4 space-y-6">
+        
+        <!-- Presupuesto Alerta -->
+        <div id="budgetAlert" class="hidden bg-amber-100 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 p-4 rounded-2xl flex items-center gap-3">
+            <span class="text-2xl">⚠️</span>
+            <div>
+                <p class="text-sm font-bold text-amber-800 dark:text-amber-200">¡Cuidado!</p>
+                <p id="budgetText" class="text-xs text-amber-700 dark:text-amber-300">Has superado tu presupuesto en algunas categorías.</p>
+            </div>
+        </div>
+
+        <!-- Gráfico -->
+        <div class="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Análisis de Gastos</h2>
+                <button onclick="openBudgetModal()" class="text-xs bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-3 py-1 rounded-full font-bold">Presupuestos</button>
+            </div>
+            <div class="relative h-64">
+                <canvas id="expenseChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Botones de Acción -->
+        <div class="grid grid-cols-2 gap-4">
+            <button onclick="openModal('ingreso')" class="flex flex-col items-center justify-center bg-emerald-500 text-white p-4 rounded-3xl font-bold shadow-lg shadow-emerald-200 dark:shadow-none active:scale-95 transition-transform">
+                <span class="text-2xl mb-1">↑</span>
+                <span>Ingreso</span>
+            </button>
+            <button onclick="openModal('gasto')" class="flex flex-col items-center justify-center bg-rose-500 text-white p-4 rounded-3xl font-bold shadow-lg shadow-rose-200 dark:shadow-none active:scale-95 transition-transform">
+                <span class="text-2xl mb-1">↓</span>
+                <span>Gasto</span>
+            </button>
+        </div>
+
+        <!-- Historial -->
+        <div class="space-y-4">
+            <div class="flex justify-between items-center px-1">
+                <h2 class="text-xl font-bold">Actividad</h2>
+                <button onclick="clearAll()" class="text-xs text-rose-500 font-bold hover:underline">Borrar Historial</button>
+            </div>
+            <div id="transactionList" class="space-y-3">
+                <!-- Transactions here -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Transacción -->
+    <div id="modal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-end sm:items-center justify-center transition-opacity">
+        <div class="bg-white w-full max-w-md rounded-t-[2.5rem] sm:rounded-[2.5rem] p-8 shadow-2xl animate-slide-up">
+            <div class="flex justify-between items-center mb-6">
+                <h3 id="modalTitle" class="text-2xl font-bold">Agregar</h3>
+                <button onclick="closeModal()" class="p-2 bg-slate-100 dark:bg-slate-700 rounded-full">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </div>
+
+            <form id="transactionForm" class="space-y-5">
+                <input type="hidden" id="transType">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-2 ml-1">Monto en Colones</label>
+                    <input type="number" step="0.01" id="amount" placeholder="0.00" required class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none focus:ring-2 focus:ring-indigo-500 text-2xl font-bold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-2 ml-1">Categoría</label>
+                    <select id="category" required class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none focus:ring-2 focus:ring-indigo-500 font-semibold uppercase text-sm">
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-2 ml-1">Detalle</label>
+                    <input type="text" id="note" placeholder="¿En qué?" class="w-full p-4 bg-slate-100 dark:bg-slate-700 rounded-2xl border-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <button type="submit" class="w-full bg-indigo-600 text-white py-5 rounded-2xl font-bold shadow-xl shadow-indigo-200 dark:shadow-none mt-4 active:scale-95 transition-transform text-lg">
+                    Confirmar Registro
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Presupuestos -->
+    <div id="budgetModal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[2.5rem] p-8 shadow-2xl overflow-y-auto max-h-[80vh]">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold">Presupuestos</h3>
+                <button onclick="closeBudgetModal()" class="p-2 bg-slate-100 dark:bg-slate-700 rounded-full">✕</button>
+            </div>
+            <div id="budgetList" class="space-y-4">
+                <!-- Budget inputs here -->
+            </div>
+            <button onclick="saveBudgets()" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold mt-6">Guardar Límites</button>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let transactions = JSON.parse(localStorage.getItem('cr_finanzas_v2')) || [];
+        let budgets = JSON.parse(localStorage.getItem('cr_budgets')) || {};
+        let chartInstance = null;
+
+        const categories = {
+            ingreso: ['Salario', 'Freelance', 'Venta', 'Intereses', 'Otros Ingresos'],
+            gasto: ['Alquiler', 'Agua', 'Luz', 'Comida', 'Teléfono', 'Pensión', 'Transporte', 'Salud', 'Entretenimiento', 'Otros Gastos']
+        };
+
+        const icons = {
+            'Salario': '💰', 'Freelance': '💻', 'Venta': '🏷️', 'Intereses': '📈', 'Otros Ingresos': '➕',
+            'Alquiler': '🏠', 'Agua': '💧', 'Luz': '⚡', 'Comida': '🍎', 'Teléfono': '📱', 
+            'Pensión': '🎓', 'Transporte': '🚌', 'Salud': '🏥', 'Entretenimiento': '🎬', 'Otros Gastos': '💸'
+        };
+
+        /** * Utility: Format Currency to "¢ 1,500.00"
+         */
+        const formatCR = (val) => {
+            const formatter = new Intl.NumberFormat('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+            return `¢ ${formatter.format(val)}`;
+        };
+
+        // Core Functions
+        function updateUI() {
+            const income = transactions.filter(t => t.type === 'ingreso').reduce((s, t) => s + t.amount, 0);
+            const expenses = transactions.filter(t => t.type === 'gasto').reduce((s, t) => s + t.amount, 0);
+            
+            document.getElementById('totalBalance').innerText = formatCR(income - expenses);
+            document.getElementById('totalIncome').innerText = formatCR(income);
+            document.getElementById('totalExpenses').innerText = formatCR(expenses);
+
+            renderTransactions();
+            checkBudgets();
+            updateChart();
+            
+            localStorage.setItem('cr_finanzas_v2', JSON.stringify(transactions));
+        }
+
+        function renderTransactions() {
+            const container = document.getElementById('transactionList');
+            if (transactions.length === 0) {
+                container.innerHTML = `<div class="text-center py-12 opacity-40"><span class="text-5xl block mb-2">🍃</span><p>No hay registros este mes</p></div>`;
+                return;
+            }
+
+            container.innerHTML = transactions.slice().reverse().map(t => `
+                <div class="bg-white p-4 rounded-2xl flex items-center justify-between shadow-sm border border-slate-100 group">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-xl ${t.type === 'ingreso' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}">
+                            ${icons[t.category] || '💸'}
+                        </div>
+                        <div>
+                            <p class="font-bold text-sm">${t.category}</p>
+                            <p class="text-[10px] text-slate-400 font-semibold uppercase tracking-tight">${new Date(t.date).toLocaleDateString('es-CR')} • ${t.note || 'Sin nota'}</p>
+                        </div>
+                    </div>
+                    <div class="text-right flex items-center gap-3">
+                        <p class="font-bold text-sm ${t.type === 'ingreso' ? 'text-emerald-500' : 'text-rose-500'}">
+                            ${t.type === 'ingreso' ? '+' : '-'}${formatCR(t.amount)}
+                        </p>
+                        <button onclick="deleteTransaction(${t.id})" class="opacity-0 group-hover:opacity-100 p-1 text-slate-300 hover:text-rose-500 transition-all">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Modals Logic
+        function openModal(type) {
+            document.getElementById('transType').value = type;
+            document.getElementById('modalTitle').innerText = type === 'ingreso' ? 'Nuevo Ingreso' : 'Nuevo Gasto';
+            const catSelect = document.getElementById('category');
+            catSelect.innerHTML = categories[type].map(c => `<option value="${c}">${c}</option>`).join('');
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); document.getElementById('transactionForm').reset(); }
+
+        function openBudgetModal() {
+            const list = document.getElementById('budgetList');
+            list.innerHTML = categories.gasto.map(cat => `
+                <div class="flex items-center justify-between gap-4">
+                    <span class="text-sm font-bold text-slate-600 min-w-[100px]">${cat}</span>
+                    <input type="number" step="0.01" data-cat="${cat}" value="${budgets[cat] || ''}" placeholder="Sin límite" 
+                           class="budget-input w-full p-2 bg-slate-100 dark:bg-slate-700 rounded-xl border-none text-right">
+                </div>
+            `).join('');
+            document.getElementById('budgetModal').classList.remove('hidden');
+        }
+
+        function closeBudgetModal() { document.getElementById('budgetModal').classList.add('hidden'); }
+
+        function saveBudgets() {
+            document.querySelectorAll('.budget-input').forEach(input => {
+                if (input.value) budgets[input.dataset.cat] = parseFloat(input.value);
+                else delete budgets[input.dataset.cat];
+            });
+            localStorage.setItem('cr_budgets', JSON.stringify(budgets));
+            closeBudgetModal();
+            updateUI();
+        }
+
+        function checkBudgets() {
+            const expenseTotals = {};
+            transactions.filter(t => t.type === 'gasto').forEach(t => {
+                expenseTotals[t.category] = (expenseTotals[t.category] || 0) + t.amount;
+            });
+
+            let exceeded = [];
+            for (let cat in budgets) {
+                if (expenseTotals[cat] > budgets[cat]) exceeded.push(cat);
+            }
+
+            const alert = document.getElementById('budgetAlert');
+            if (exceeded.length > 0) {
+                alert.classList.remove('hidden');
+                document.getElementById('budgetText').innerText = `Has superado el presupuesto en: ${exceeded.join(', ')}`;
+            } else {
+                alert.classList.add('hidden');
+            }
+        }
+
+        // Transactions
+        document.getElementById('transactionForm').onsubmit = (e) => {
+            e.preventDefault();
+            transactions.push({
+                id: Date.now(),
+                type: document.getElementById('transType').value,
+                amount: parseFloat(document.getElementById('amount').value),
+                category: document.getElementById('category').value,
+                note: document.getElementById('note').value,
+                date: new Date().toISOString()
+            });
+            updateUI();
+            closeModal();
+        };
+
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            updateUI();
+        }
+
+        function clearAll() {
+            if (confirm('¿Borrar todos los datos permanentemente?')) {
+                transactions = [];
+                updateUI();
+            }
+        }
+
+        // Export logic
+        function exportToCSV() {
+            if (transactions.length === 0) return;
+            let csv = "Fecha,Tipo,Categoria,Monto,Nota\n";
+            transactions.forEach(t => {
+                csv += `${new Date(t.date).toLocaleDateString()},${t.type},${t.category},${t.amount},"${t.note || ''}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.setAttribute("download", `finanzas_cr_${new Date().toLocaleDateString()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Chart
+        function updateChart() {
+            const expenseData = {};
+            transactions.filter(t => t.type === 'gasto').forEach(t => {
+                expenseData[t.category] = (expenseData[t.category] || 0) + t.amount;
+            });
+
+            const labels = Object.keys(expenseData);
+            const values = Object.values(expenseData);
+            const ctx = document.getElementById('expenseChart').getContext('2d');
+            
+            if (chartInstance) chartInstance.destroy();
+            if (labels.length === 0) return;
+
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: values,
+                        backgroundColor: ['#6366f1', '#10b981', '#f43f5e', '#f59e0b', '#06b6d4', '#8b5cf6', '#ec4899', '#64748b'],
+                        borderWidth: 2,
+                        borderColor: document.body.classList.contains('dark') ? '#1e293b' : '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10, weight: 'bold' } } } },
+                    cutout: '75%'
+                }
+            });
+        }
+
+        window.onload = updateUI;
+    </script>
+</body>
+</html>
